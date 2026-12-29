@@ -20,6 +20,8 @@ const guest = {
     if (!name || !a || !dev) fail('Add your name and a confession first.');
     if (all.some(x => x.name.toLowerCase() === name.toLowerCase() && x.dev !== dev)) fail('That name is taken. Add your last initial.');
     const mine = all.filter(x => x.dev === dev).length;
+    // The same confession sent twice (a double tap, or a retry on bad wifi) is saved once.
+    if (all.some(x => x.dev === dev && x.q === q && x.a === a)) return { left: MAX_PER_PERSON - mine };
     if (mine >= MAX_PER_PERSON) fail('You have used all your confessions.');
     if (all.length >= MAX_TOTAL) fail('The confession box is full.');
     all.push({ id: crypto.randomUUID(), name, q, a, dev, r: Math.random(), off: false });
