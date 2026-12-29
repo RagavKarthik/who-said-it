@@ -1,0 +1,217 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Who said it?</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--red:#b4132c;--deep:#8a0b20;--pink:#ffdfe3;--ink:#2b0a10;--gold:#ffc93c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--red);color:#fff;font:17px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:hidden}
+h1,h2,.big{font-family:"Lilita One","Arial Black",sans-serif;font-weight:400;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,6vw,76px)}
+button,input,textarea{font:inherit}
+button{min-height:48px;border:0;border-radius:12px;padding:10px 20px;font-weight:800;cursor:pointer;background:var(--gold);color:var(--ink)}
+button.soft{background:var(--deep);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+input,textarea{width:100%;border:2px solid #d9a3ab;border-radius:12px;padding:12px;background:#fff;color:var(--ink);font-size:18px}
+label{display:block;font-weight:800;margin:18px 0 6px}
+.card{background:#fff;color:var(--ink);border-radius:20px;padding:24px;box-shadow:0 10px 0 var(--deep)}
+.narrow{max-width:560px;margin:auto;padding:28px 16px 60px}
+.narrow h1{font-size:40px;margin-bottom:10px}
+.msg{min-height:26px;font-weight:800;margin:12px 0 0}
+.prompt{background:var(--pink);border-radius:12px;padding:14px 16px;font-size:20px;font-weight:800;line-height:1.3}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.link{background:none;color:var(--red);padding:8px 0;text-decoration:underline}
+.stage{min-height:100%;display:flex;flex-direction:column;padding:4vh 5vw 3vh;background:var(--red)}
+.lobby{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:5vw;align-items:center}
+.lobby p{font-size:clamp(19px,2vw,30px);margin:18px 0}
+#qr{background:#fff;border-radius:24px;padding:18px;width:min(100%,62vh);margin:auto;box-shadow:0 12px 0 var(--deep)}
+#qr svg{display:block;width:100%;height:auto}
+.names{display:flex;flex-wrap:wrap;gap:10px;max-height:26vh;overflow:auto}
+.names span{background:var(--pink);color:var(--ink);font-weight:800;border-radius:10px;padding:6px 14px;font-size:clamp(17px,1.6vw,26px)}
+.play{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3vh}
+.play .card{padding:clamp(24px,4vw,64px)}
+#q{font-size:clamp(19px,2.2vw,34px);font-weight:800;color:var(--red);margin:0 0 14px}
+#a{font-size:clamp(30px,4.6vw,72px);overflow-wrap:anywhere}
+#a.long{font-size:clamp(24px,3vw,46px)}
+#who{min-height:13vh;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;text-align:center}
+#who .big{font-size:clamp(40px,7vw,104px);color:var(--gold)}
+#who span{background:var(--pink);color:var(--ink);font-weight:800;border-radius:12px;padding:10px 24px;font-size:clamp(20px,2.4vw,38px)}
+.bar{justify-content:space-between;padding-top:2vh}
+.item{background:#fff;color:var(--ink);border-radius:14px;padding:14px;margin-top:12px}
+.item.off{opacity:.55}
+.item p{margin:4px 0 10px;font-size:18px;overflow-wrap:anywhere}
+.item small{font-size:14px;font-weight:800;color:var(--red)}
+.item button{min-height:44px;padding:6px 13px;font-size:15px;background:var(--pink)}
+[hidden]{display:none!important}
+@media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+
+<main id="join" class="narrow" hidden>
+<h1>Who said it?</h1>
+<p>Confess something. It goes up on the TV without your name, and everyone guesses who wrote it.</p>
+<form id="form" class="card">
+<label for="name" style="margin-top:0">Your name</label>
+<input id="name" maxlength="30" autocomplete="given-name" placeholder="First name" required>
+<label>Your question</label>
+<div class="prompt" id="prompt"></div>
+<button type="button" class="link" id="other">Give me a different question</button>
+<label for="ans">Your confession</label>
+<textarea id="ans" rows="4" maxlength="240" placeholder="Keep it funny and don't name yourself" required></textarea>
+<p class="msg" id="jmsg" role="status"></p>
+<button id="send" style="width:100%">Send my confession</button>
+</form>
+<section id="done" class="card" hidden>
+<h2 style="font-size:32px">It's in. Act natural.</h2>
+<p id="dmsg"></p>
+<button id="again">Add another confession</button>
+</section>
+</main>
+
+<main id="pin" class="narrow" hidden>
+<h1>Host sign-in</h1>
+<form id="pform" class="card">
+<label for="pinbox" style="margin-top:0">Host code</label>
+<input id="pinbox" type="password" autocomplete="off" required>
+<p class="msg" id="pmsg" role="status"></p>
+<button>Open</button>
+</form>
+</main>
+
+<main id="tv" class="stage" hidden>
+<div class="lobby" id="lobby">
+<div><h1>Who said it? Holiday confessions</h1>
+<p>Scan the code, answer a question, and keep a straight face.</p>
+<p><b id="count"></b></p><div class="names" id="names"></div>
+<div style="margin-top:28px"><button id="start" disabled>Start the game</button></div></div>
+<div id="qr"></div>
+</div>
+<div class="play" id="play" hidden>
+<div class="card"><p id="q"></p><div class="big" id="a"></div></div>
+<div id="who" aria-live="polite"></div>
+<div class="row bar">
+<div class="row"><button class="soft" id="back">Back</button><b id="pos"></b></div>
+<div class="row"><button class="soft" id="hint">Show 4 names</button><button id="reveal">Reveal who said it</button><button id="next">Next confession</button></div>
+</div></div>
+<div class="play" id="end" hidden style="text-align:center">
+<h1>All secrets are out!</h1><p style="font-size:24px">Thanks for confessing.</p>
+<div><button id="lob">Back to the QR code</button></div></div>
+</main>
+
+<main id="host" class="narrow" hidden>
+<h1>Line up the questions</h1>
+<p>The TV shows these in this order. Keep this screen private, because it has the answers.</p>
+<div class="row"><button id="refresh">Refresh</button><button class="soft" id="shuffle">Shuffle</button><button class="soft" id="peek">Show names</button></div>
+<p class="msg" id="hmsg" role="status"></p>
+<div id="list"></div>
+<p style="margin-top:36px"><button class="soft" id="clear">Delete all confessions</button></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+{
+const PAGE='__PAGE__', URL_=location.origin+'/';
+const PROMPTS=[
+'What is the worst gift you ever got and pretended to love?',
+'What have you re-gifted, and did you get caught?',
+'What is the naughtiest thing you did as a kid at Christmas?',
+'How did you find out the truth about a holiday secret?',
+'What holiday food do you secretly dislike?',
+'What is your most embarrassing holiday party moment?',
+'What did you break and never admit to?',
+'What is the strangest thing you ever asked Santa for?',
+'What is your weirdest holiday habit?',
+'What is the biggest holiday cooking disaster you caused?',
+'What did you do to peek at your presents?',
+'What little lie do you tell every holiday season?',
+'What is the most childish thing you still do in December?',
+'What is a surprising fact nobody here knows about you?'];
+const $=i=>document.getElementById(i);
+const show=(i,on)=>{$(i).hidden=!on};
+const call=async(...a)=>{let r;
+ try{r=await(await fetch('/rpc',{method:'POST',body:JSON.stringify(a)})).json()}catch(e){throw new Error('No connection. Wait a moment and try again.')}
+ if(r.e)throw new Error(r.e);return r.v};
+// Reads the list and keeps a copy here. If the server restarted and lost it, send our copy back.
+const sync=async()=>{let r=await call('hostList',pin),old={};
+ try{old=JSON.parse(store.get('backup')||'{}')}catch(e){}
+ if(old.boot&&old.boot!==r.boot&&old.items.length)r=await call('hostRestore',pin,old.items);
+ store.set('backup',JSON.stringify(r));return r.items};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+const mix=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const errText=e=>String(e&&e.message||e).replace(/^(Error|Exception): /,'')||'Something went wrong. Try again.';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+// ---------- Guest page ----------
+const guest=()=>{
+ show('join',true);
+ let dev=store.get('dev');
+ if(!dev){dev=Date.now().toString(36)+Math.random().toString(36).slice(2);store.set('dev',dev)}
+ $('name').value=store.get('name')||'';
+ const deck=mix(PROMPTS);let n=0;
+ const draw=()=>{$('prompt').textContent=deck[n%deck.length]};draw();
+ $('other').onclick=()=>{n++;draw()};
+ $('form').onsubmit=async ev=>{ev.preventDefault();$('send').disabled=true;$('jmsg').textContent='Sending...';
+  try{const r=await call('submitConfession',{name:$('name').value,q:$('prompt').textContent,a:$('ans').value,dev});
+   store.set('name',$('name').value);$('ans').value='';$('jmsg').textContent='';n++;draw();
+   $('dmsg').textContent=r.left?'Watch the TV. You can add '+r.left+' more if you like.':'Watch the TV. That was your last one.';
+   show('again',r.left>0);show('form',false);show('done',true)}
+  catch(e){$('jmsg').textContent=errText(e)}
+  $('send').disabled=false};
+ $('again').onclick=()=>{show('done',false);show('form',true);$('ans').focus()};
+};
+
+// ---------- TV page ----------
+let pin='';
+const tv=first=>{
+ show('tv',true);
+ let all=first,cur=null,i=0,shown=false,lobby=true;
+ const live=()=>all.filter(x=>!x.off);
+ const paint=()=>{const names=[...new Set(all.map(x=>x.name))];
+  $('names').replaceChildren(...names.map(x=>el('span',x)));
+  $('count').textContent=all.length?all.length+(all.length===1?' confession':' confessions')+' from:':'Waiting for the first confession';
+  $('start').disabled=!live().length};
+ const pull=async()=>{try{all=await sync()}catch(e){}};
+ const q=qrcode(0,'M');q.addData(URL_);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:8,margin:16,scalable:true});
+ paint();
+ const loop=async()=>{await pull();if(lobby)paint();setTimeout(loop,4000)};setTimeout(loop,4000);
+ const mode=m=>{lobby=m==='lobby';show('lobby',lobby);show('play',m==='play');show('end',m==='end')};
+ const card=()=>{const L=live();if(i<0)i=0;if(i>=L.length){cur=null;mode('end');return}
+  cur=L[i];shown=false;mode('play');$('q').textContent=cur.q;$('a').textContent=cur.a;$('a').className='big'+(cur.a.length>110?' long':'');
+  $('who').replaceChildren(el('div','Who said it?','big'));$('pos').textContent=(i+1)+' of '+L.length;$('back').disabled=i===0;$('hint').disabled=false};
+ // The line-up may have changed on the host's phone, so find our place again by id.
+ const go=async d=>{const old=cur;$('next').disabled=true;await pull();$('next').disabled=false;
+  const at=old?live().findIndex(x=>x.id===old.id):-1;
+  if(at>=0)i=at+d;else if(d<0)i--;card()};
+ const reveal=()=>{if(!cur)return;shown=true;$('who').replaceChildren(el('div','It was '+cur.name+'!','big'));$('hint').disabled=true};
+ $('start').onclick=async()=>{await pull();i=0;cur=null;card()};
+ $('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);$('reveal').onclick=reveal;
+ $('hint').onclick=()=>{const others=mix([...new Set(all.map(x=>x.name))].filter(x=>x!==cur.name)).slice(0,3);
+  $('who').replaceChildren(...mix([cur.name,...others]).map(x=>el('span',x)))};
+ $('lob').onclick=async()=>{await pull();mode('lobby');paint()};
+ addEventListener('keydown',e=>{if($('play').hidden||$('next').disabled||e.repeat)return;
+  if(e.key==='ArrowRight'){e.preventDefault();shown?go(1):reveal()}
+  if(e.key==='ArrowLeft'&&i>0){e.preventDefault();go(-1)}});
+};
+
+// ---------- Host line-up page ----------
+const host=first=>{
+ show('host',true);let all=first,names=false,sure=0;
+ const act=async(...a)=>{$('hmsg').textContent='Saving...';try{all=(await call(...a)).items;$('hmsg').textContent=''}catch(e){$('hmsg').textContent=errText(e)}paint()};
+ const btn=(t,f,off)=>{const b=el('button',t);b.onclick=()=>{b.disabled=true;f()};b.disabled=!!off;return b};
+ const paint=()=>{$('list').replaceChildren(...(all.length?all.map((x,k)=>{const d=el('div','','item'+(x.off?' off':''));
+   const r=el('div','','row');
+   r.append(btn('Up',()=>act('hostSwap',pin,x.id,all[k-1].id),k===0),btn('Down',()=>act('hostSwap',pin,x.id,all[k+1].id),k===all.length-1),
+    btn(x.off?'Put back':'Skip',()=>act('hostSkip',pin,x.id,!x.off)));
+   d.append(el('small',(k+1)+'. '+x.q),el('p',x.a+(names?' ('+x.name+')':'')),r);return d}):[el('p','No confessions yet.')]))};
+ paint();
+ $('refresh').onclick=()=>act('hostList',pin);$('shuffle').onclick=()=>act('hostShuffle',pin);
+ $('peek').onclick=()=>{names=!names;$('peek').textContent=names?'Hide names':'Show names';paint()};
+ $('clear').onclick=()=>{if(!sure){sure=1;$('clear').textContent='Tap again to delete everything';setTimeout(()=>{sure=0;$('clear').textContent='Delete all confessions'},4000);return}
+  sure=0;$('clear').textContent='Delete all confessions';act('hostClear',pin)};
+};
+
+if(PAGE==='join')guest();
+else{show('pin',true);$('pinbox').focus();
+ $('pform').onsubmit=async e=>{e.preventDefault();$('pmsg').textContent='Checking...';pin=$('pinbox').value.trim();
+  try{const list=PAGE==='tv'?await sync():(await call('hostList',pin)).items;show('pin',false);(PAGE==='tv'?tv:host)(list)}catch(x){$('pmsg').textContent=errText(x)}}}
+}
+</script></body></html>
