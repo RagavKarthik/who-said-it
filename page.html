@@ -127,8 +127,9 @@ const PROMPTS=[
 'What is a surprising fact nobody here knows about you?'];
 const $=i=>document.getElementById(i);
 const show=(i,on)=>{$(i).hidden=!on};
-const call=async(...a)=>{let r;
- try{r=await(await fetch('/rpc',{method:'POST',body:JSON.stringify(a)})).json()}catch(e){throw new Error('No connection. Wait a moment and try again.')}
+const call=async(...a)=>{let r;const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),10000);
+ try{r=await(await fetch('/rpc',{method:'POST',body:JSON.stringify(a),signal:stop.signal})).json()}catch(e){throw new Error('No connection. Wait a moment and try again.')}
+ finally{clearTimeout(timer)}
  if(r.e)throw new Error(r.e);return r.v};
 // Reads the list and keeps a copy here. If the server restarted and lost it, send our copy back.
 const sync=async()=>{let r=await call('hostList',pin),old={};
@@ -139,6 +140,9 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text
 const mix=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const errText=e=>String(e&&e.message||e).replace(/^(Error|Exception): /,'')||'Something went wrong. Try again.';
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+// Remembers the host code in this tab only, so a refresh does not ask again.
+const tab={get(){try{return sessionStorage.getItem('pin')}catch(e){return null}},set(v){try{sessionStorage.setItem('pin',v)}catch(e){}}};
 
 // ---------- Guest page ----------
 const guest=()=>{
@@ -173,23 +177,30 @@ const tv=first=>{
  const q=qrcode(0,'M');q.addData(URL_);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:8,margin:16,scalable:true});
  paint();
  const loop=async()=>{await pull();if(lobby)paint();setTimeout(loop,4000)};setTimeout(loop,4000);
- const mode=m=>{lobby=m==='lobby';show('lobby',lobby);show('play',m==='play');show('end',m==='end')};
+ const mode=m=>{lobby=m==='lobby';if(m!=='play')store.set('place','');show('lobby',lobby);show('play',m==='play');show('end',m==='end')};
  const card=()=>{const L=live();if(i<0)i=0;if(i>=L.length){cur=null;mode('end');return}
-  cur=L[i];shown=false;mode('play');$('q').textContent=cur.q;$('a').textContent=cur.a;$('a').className='big'+(cur.a.length>110?' long':'');
+  cur=L[i];shown=false;mode('play');store.set('place',cur.id);$('q').textContent=cur.q;$('a').textContent=cur.a;$('a').className='big'+(cur.a.length>110?' long':'');
   $('who').replaceChildren(el('div','Who said it?','big'));$('pos').textContent=(i+1)+' of '+L.length;$('back').disabled=i===0;$('hint').disabled=false};
  // The line-up may have changed on the host's phone, so find our place again by id.
- const go=async d=>{const old=cur;$('next').disabled=true;await pull();$('next').disabled=false;
+ // It waits at most a second for the newest list, so slow wifi never holds up the game.
+ let busy=false;const fresh=async()=>{busy=true;await Promise.race([pull(),new Promise(f=>setTimeout(f,1000))]);busy=false};
+ const go=async d=>{if(busy)return;const old=cur;await fresh();
   const at=old?live().findIndex(x=>x.id===old.id):-1;
   if(at>=0)i=at+d;else if(d<0)i--;card()};
  const reveal=()=>{if(!cur)return;shown=true;$('who').replaceChildren(el('div','It was '+cur.name+'!','big'));$('hint').disabled=true};
- $('start').onclick=async()=>{await pull();i=0;cur=null;card()};
+ $('start').onclick=async()=>{if(busy)return;await fresh();i=0;cur=null;card()};
  $('next').onclick=()=>go(1);$('back').onclick=()=>go(-1);$('reveal').onclick=reveal;
  $('hint').onclick=()=>{const others=mix([...new Set(all.map(x=>x.name))].filter(x=>x!==cur.name)).slice(0,3);
   $('who').replaceChildren(...mix([cur.name,...others]).map(x=>el('span',x)))};
- $('lob').onclick=async()=>{await pull();mode('lobby');paint()};
- addEventListener('keydown',e=>{if($('play').hidden||$('next').disabled||e.repeat)return;
+ $('lob').onclick=()=>{mode('lobby');paint()};
+ addEventListener('keydown',e=>{if($('play').hidden||e.repeat)return;
   if(e.key==='ArrowRight'){e.preventDefault();shown?go(1):reveal()}
   if(e.key==='ArrowLeft'&&i>0){e.preventDefault();go(-1)}});
+ // After a refresh, go back to the confession we were on.
+ const was=live().findIndex(x=>x.id===store.get('place'));if(was>=0){i=was;card()}
+ // Keep the screen awake where the browser allows it.
+ const awake=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};
+ awake();addEventListener('click',awake);document.addEventListener('visibilitychange',awake);
 };
 
 // ---------- Host line-up page ----------
@@ -212,6 +223,7 @@ const host=first=>{
 if(PAGE==='join')guest();
 else{show('pin',true);$('pinbox').focus();
  $('pform').onsubmit=async e=>{e.preventDefault();$('pmsg').textContent='Checking...';pin=$('pinbox').value.trim();
-  try{const list=PAGE==='tv'?await sync():(await call('hostList',pin)).items;show('pin',false);(PAGE==='tv'?tv:host)(list)}catch(x){$('pmsg').textContent=errText(x)}}}
+  try{const list=PAGE==='tv'?await sync():(await call('hostList',pin)).items;tab.set(pin);show('pin',false);(PAGE==='tv'?tv:host)(list)}catch(x){$('pmsg').textContent=errText(x)}};
+ if(tab.get()){$('pinbox').value=tab.get();$('pform').requestSubmit()}}
 }
 </script></body></html>
